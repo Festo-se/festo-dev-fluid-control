@@ -6,7 +6,15 @@ import logging
 from collections.abc import Mapping
 from typing import Any, cast
 
-from configurator import COMPAT, ComponentDependency, ComponentView, Registration, RuntimeRegistry, ValidationMode
+from configurator import (
+    COMPAT,
+    ComponentDependency,
+    ComponentView,
+    Registration,
+    RuntimeRegistry,
+    SchemaResource,
+    ValidationMode,
+)
 from applied_motion import Axis
 
 from fluid_control.aspirator import Aspirator
@@ -294,6 +302,11 @@ def dispenser_registration() -> Registration:
         validator=validate_fluid_view,
         cleanup=_cleanup_fluid_control,
         schema_versions=frozenset({"3.0"}),
+        schema_resource=SchemaResource(
+            "urn:festo:fluid-control:dispenser:3.0",
+            "fluid_control",
+            "data/schemas/dispenser-3.0.schema.json",
+        ),
     )
 
 
@@ -311,6 +324,11 @@ def pipettor_registration() -> Registration:
         cleanup=_cleanup_fluid_control,
         component_dependencies=_pipettor_dependencies,
         schema_versions=frozenset({"3.0"}),
+        schema_resource=SchemaResource(
+            "urn:festo:fluid-control:pipettor:3.0",
+            "fluid_control",
+            "data/schemas/pipettor-3.0.schema.json",
+        ),
     )
 
 
@@ -327,6 +345,11 @@ def aspirator_registration() -> Registration:
         validator=validate_fluid_view,
         cleanup=_cleanup_fluid_control,
         schema_versions=frozenset({"3.0"}),
+        schema_resource=SchemaResource(
+            "urn:festo:fluid-control:aspirator:3.0",
+            "fluid_control",
+            "data/schemas/aspirator-3.0.schema.json",
+        ),
     )
 
 

@@ -193,6 +193,7 @@ class PressureOverLiquidControl(FluidControl):
             return super().__new__(cls)
 
         name = component_id or f"{cls.component_type}_1"
+        owns_runtime = registry is None
         runtime = registry if registry is not None else RuntimeRegistry(config)
         options = {
             key: value
@@ -204,23 +205,31 @@ class PressureOverLiquidControl(FluidControl):
             }.items()
             if value is not None
         }
-        instance = runtime.resolve(
-            name,
-            cls.component_type,
-            source=config if registry is not None else None,
-            options=options,
-        )
-        instance._registry_owner = registry is None
-        for attribute in ("mount_arm", "pressure_control", "valve_control"):
-            supplied = options.get(attribute)
-            if supplied is not None and getattr(instance, attribute, None) is not supplied:
-                raise ValueError(f"Component {name!r} is already initialized with a different {attribute}")
-        if disable_axes:
-            existing_axes = tuple(getattr(instance, "disable_axes", ()))
-            if len(existing_axes) != len(disable_axes) or any(
-                existing is not supplied for existing, supplied in zip(existing_axes, disable_axes, strict=True)
-            ):
-                raise ValueError(f"Component {name!r} is already initialized with different disable_axes")
+        try:
+            instance = runtime.resolve(
+                name,
+                cls.component_type,
+                source=config if registry is not None else None,
+                options=options,
+            )
+            for attribute in ("mount_arm", "pressure_control", "valve_control"):
+                supplied = options.get(attribute)
+                if supplied is not None and getattr(instance, attribute, None) is not supplied:
+                    raise ValueError(f"Component {name!r} is already initialized with a different {attribute}")
+            if disable_axes:
+                existing_axes = tuple(getattr(instance, "disable_axes", ()))
+                if len(existing_axes) != len(disable_axes) or any(
+                    existing is not supplied for existing, supplied in zip(existing_axes, disable_axes, strict=True)
+                ):
+                    raise ValueError(f"Component {name!r} is already initialized with different disable_axes")
+        except Exception:
+            if owns_runtime:
+                try:
+                    runtime.close()
+                except Exception:
+                    logger.warning("Failed to close fluid-control runtime after constructor failure", exc_info=True)
+            raise
+        instance._registry_owner = owns_runtime
         return instance
 
     @classmethod

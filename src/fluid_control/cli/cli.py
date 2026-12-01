@@ -49,6 +49,7 @@ Command                                                        Effect
 """
 
 import argparse
+import json
 import logging
 import sys
 from collections.abc import Mapping
@@ -60,7 +61,7 @@ from prompt_toolkit.completion import WordCompleter
 from applied_motion.applied_motion import Gantry
 from applied_motion.cli.compose.repl import run_repl as _run_group_repl
 from applied_motion.cli.theme import festo_console
-from configurator import RuntimeRegistry
+from fluid_control import Aspirator, Dispenser, Pipettor
 from fluid_control.cli.commands import build_group
 from fluid_control.cli.logging_utils import LOG_LEVEL_CHOICES, configure_logging
 from fluid_control.cli.session import FluidControlSession, _TOP_LEVEL_CMDS
@@ -200,9 +201,44 @@ def _resolve_mount_axis_name(component: Mapping[str, Any]) -> str | None:
     return None
 
 
+def _component_type_from_config(config_path: Path, component_id: str) -> str:
+    """Read the selected component's declared type for CLI auto-selection.
+
+    Args:
+        config_path: JSON configuration path supplied to the CLI.
+        component_id: Component key selected by the user.
+
+    Returns:
+        Declared component class/type name.
+
+    Raises:
+        ValueError: If the source, component mapping, or declared type is invalid.
+    """
+    try:
+        with config_path.open(encoding="utf-8") as handle:
+            source = json.load(handle)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Unable to read component type from {config_path}") from exc
+    if not isinstance(source, Mapping):
+        raise ValueError("Configuration root must be a mapping")
+    normalized = source.get("component_config", source)
+    if not isinstance(normalized, Mapping):
+        raise ValueError("component_config must be a mapping")
+    components = normalized.get("components")
+    if not isinstance(components, Mapping):
+        raise ValueError("Configuration must contain a components mapping")
+    component = components.get(component_id)
+    if not isinstance(component, Mapping):
+        raise ValueError(f"Unknown component {component_id!r}")
+    component_type = component.get("component_class", component.get("component_type"))
+    if not isinstance(component_type, str) or not component_type:
+        raise ValueError(f"Component {component_id!r} has no declared component class")
+    return component_type
+
+
 def _bootstrap_gantry(
     component: Mapping[str, Any],
-    registry: RuntimeRegistry,
+    registry: Any,
     gantry_config_path: Path | None,
     gantry_id: str,
     mount_axis: str,
@@ -292,8 +328,8 @@ def main() -> None:
     parser.add_argument(
         "--component-type",
         default="auto",
-        choices=["auto", "dispenser", "pipettor"],
-        help=("Component type to instantiate.  'auto' (default) reads 'component_class' from the config."),
+        choices=["auto", "dispenser", "pipettor", "aspirator"],
+        help="Component type to instantiate. 'auto' reads component_class/component_type from the config.",
     )
     parser.add_argument(
         "--gantry-config",
@@ -326,24 +362,31 @@ def main() -> None:
     configure_logging(args.log_level)
 
     console.print(f"[dim]Loading fluid-control config:[/] {args.config}")
-    registry: RuntimeRegistry | None = None
+    component = None
     try:
-        registry = RuntimeRegistry(args.config)
-        expected_type = None if args.component_type == "auto" else args.component_type
-        component = registry.resolve(args.component_id, component_type=expected_type)
-        component_view = registry.views[args.component_id]
-        component_config = component_view.data
-        component_type = component_view.component_type
+        component_type = (
+            _component_type_from_config(args.config, args.component_id)
+            if args.component_type == "auto"
+            else args.component_type
+        )
+        component_class = {"dispenser": Dispenser, "pipettor": Pipettor, "aspirator": Aspirator}.get(component_type)
+        if component_class is None:
+            raise ValueError(f"Unsupported component type for {args.component_id!r}: {component_type!r}")
+        component = component_class(config=args.config, component_id=args.component_id)
+        component_config = component.config
+        registry = component.registry
+        if registry is None:
+            raise RuntimeError("The configured fluid-control component did not expose its shared runtime")
     except Exception as exc:
-        if registry is not None:
+        if component is not None:
             try:
-                registry.close()
+                component.close()
             except Exception:
-                logger.warning("Failed to close configurator runtime after startup error", exc_info=True)
+                logger.warning("Failed to close fluid-control component after startup error", exc_info=True)
         console.print(f"[red]✗[/] Failed to load config: {exc}")
         sys.exit(1)
 
-    if registry is None:
+    if component is None:
         sys.exit(1)
 
     console.print(f"[dim]Initialising {component_type} [bold]{args.component_id!r}[/]…[/]")

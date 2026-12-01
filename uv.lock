@@ -596,7 +596,7 @@ teach = [
 
 [[package]]
 name = "festo-dev-configurator"
-version = "0.3.1"
+version = "0.4.0"
 source = { directory = "../festo-dev-configurator" }
 dependencies = [
     { name = "jsonschema" },

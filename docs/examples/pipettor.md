@@ -19,8 +19,7 @@ own JSON file, or use the configurator package's canonical example configuration
 (which defines the `pipettor_1` component):
 
 ```python
-from fluid_control import Pipettor
-from fluid_control.reference_config import load_example_config
+from fluid_control import Pipettor, load_example_config
 
 config = load_example_config()
 
@@ -136,8 +135,7 @@ the recommended pattern for application code — pressure is released and valves
 closed on exit, even if an exception is raised.
 
 ```python
-from fluid_control import Pipettor
-from fluid_control.reference_config import load_example_config
+from fluid_control import Pipettor, load_example_config
 
 config = load_example_config()
 

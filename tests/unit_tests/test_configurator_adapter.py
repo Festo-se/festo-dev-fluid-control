@@ -1,5 +1,8 @@
 """Unit tests for fluid-control configurator registrations and builders."""
 
+import json
+from dataclasses import replace
+from importlib.resources import files
 from unittest.mock import MagicMock
 from types import SimpleNamespace
 
@@ -13,6 +16,7 @@ from configurator import (
     Registry,
     RuntimeRegistry,
     SelectionError,
+    STRICT,
     ValidationError,
 )
 
@@ -83,6 +87,45 @@ def test_registration_metadata_and_dispatch(dispenser_config, eight_channel_pipe
     assert all(callable(registration.cleanup) for registration in registrations)
     assert all(callable(registration.validator) for registration in registrations)
     assert all(registration.schema_versions == frozenset({"3.0"}) for registration in registrations)
+    for registration in registrations:
+        assert registration.schema_resource is not None
+        schema_resource = files(registration.schema_resource.package).joinpath(
+            *registration.schema_resource.path.split("/")
+        )
+        assert json.loads(schema_resource.read_text(encoding="utf-8"))["$id"] == registration.schema_resource.schema_id
+
+
+@pytest.mark.parametrize(
+    ("registration_factory", "component_type"),
+    [
+        (dispenser_registration, "dispenser"),
+        (pipettor_registration, "pipettor"),
+        (aspirator_registration, "aspirator"),
+    ],
+)
+def test_strict_dispatch_rejects_invalid_owner_schema_before_builder(registration_factory, component_type):
+    built = []
+    registration = replace(
+        registration_factory(),
+        builder=lambda view: built.append(view.name) or object(),
+    )
+    source = {
+        "spec_version": "4.0",
+        "components": {
+            "component_1": {
+                "component_type": component_type,
+                "component_class": "unsupported",
+                "component_spec_version": "3.0",
+            }
+        },
+    }
+
+    with pytest.raises(ValidationError) as error:
+        Configurator.bootstrap(source, "component_1", Registry([registration]), validation_mode=STRICT)
+
+    assert error.value.code == "SCHEMA_VALIDATION_FAILED"
+    assert error.value.path == "components.component_1.component_class"
+    assert built == []
 
 
 def test_pipettor_builder_passes_explicit_runtime_axes(mocker, eight_channel_pipettor_config):
@@ -423,6 +466,17 @@ def test_direct_constructors_preserve_injected_controllers(runtime_class, config
     instance.close()
     pressure.close.assert_not_called()
     valve.close.assert_not_called()
+
+
+def test_owned_runtime_closes_when_config_constructor_resolution_fails(monkeypatch, dispenser_config):
+    runtime = MagicMock()
+    runtime.resolve.side_effect = RuntimeError("provider resolution failed")
+    monkeypatch.setattr("fluid_control.fluid_control.RuntimeRegistry", lambda _source: runtime)
+
+    with pytest.raises(RuntimeError, match="provider resolution failed"):
+        Dispenser(config=dispenser_config, component_id="dispenser_1")
+
+    runtime.close.assert_called_once_with()
 
 
 def test_bootstrap_selected_view_aggregates_valve_error_handling(mocker, dispenser_config):
