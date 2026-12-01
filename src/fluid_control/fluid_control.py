@@ -27,6 +27,17 @@ from configurator import RuntimeRegistry
 logger = logging.getLogger(__name__)
 logger.addHandler(logging.NullHandler())
 
+
+def _close_failed_runtime(runtime: RuntimeRegistry, owns_runtime: bool) -> None:
+    """Close a constructor-owned runtime after component resolution fails."""
+    if not owns_runtime:
+        return
+    try:
+        runtime.close()
+    except Exception:
+        logger.warning("Failed to close fluid-control runtime after constructor failure", exc_info=True)
+
+
 # Bounds for the hardware-readiness/pressure polling loops so a stuck sensor or
 # controller cannot hang the process indefinitely.
 _DEFAULT_WAIT_TIMEOUT_S = 30.0
@@ -223,11 +234,7 @@ class PressureOverLiquidControl(FluidControl):
                 ):
                     raise ValueError(f"Component {name!r} is already initialized with different disable_axes")
         except Exception:
-            if owns_runtime:
-                try:
-                    runtime.close()
-                except Exception:
-                    logger.warning("Failed to close fluid-control runtime after constructor failure", exc_info=True)
+            _close_failed_runtime(runtime, owns_runtime)
             raise
         instance._registry_owner = owns_runtime
         return instance

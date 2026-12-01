@@ -49,7 +49,6 @@ Command                                                        Effect
 """
 
 import argparse
-import json
 import logging
 import sys
 from collections.abc import Mapping
@@ -61,6 +60,7 @@ from prompt_toolkit.completion import WordCompleter
 from applied_motion.applied_motion import Gantry
 from applied_motion.cli.compose.repl import run_repl as _run_group_repl
 from applied_motion.cli.theme import festo_console
+from configurator import load_source
 from fluid_control import Aspirator, Dispenser, Pipettor
 from fluid_control.cli.commands import build_group
 from fluid_control.cli.logging_utils import LOG_LEVEL_CHOICES, configure_logging
@@ -201,11 +201,11 @@ def _resolve_mount_axis_name(component: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _component_type_from_config(config_path: Path, component_id: str) -> str:
-    """Read the selected component's declared type for CLI auto-selection.
+def _component_type_from_config(source: Mapping[str, Any], component_id: str) -> str:
+    """Read selected component's declared type from an already-loaded source.
 
     Args:
-        config_path: JSON configuration path supplied to the CLI.
+        source: Loaded configuration mapping.
         component_id: Component key selected by the user.
 
     Returns:
@@ -214,11 +214,6 @@ def _component_type_from_config(config_path: Path, component_id: str) -> str:
     Raises:
         ValueError: If the source, component mapping, or declared type is invalid.
     """
-    try:
-        with config_path.open(encoding="utf-8") as handle:
-            source = json.load(handle)
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"Unable to read component type from {config_path}") from exc
     if not isinstance(source, Mapping):
         raise ValueError("Configuration root must be a mapping")
     normalized = source.get("component_config", source)
@@ -261,7 +256,7 @@ def _bootstrap_gantry(
     if gantry_config_path is not None:
         console.print(f"[dim]Loading gantry config:[/] {gantry_config_path}")
         try:
-            gantry = Gantry.from_config(gantry_config_path, name=gantry_id, registry=registry)
+            gantry = Gantry(config=gantry_config_path, name=gantry_id, registry=registry)
             console.print(f"[festo.ok]✓[/] Gantry connected: [bold]{gantry!r}[/]")
         except Exception as exc:
             console.print(f"[yellow]![/] Could not connect gantry: {exc}")
@@ -364,15 +359,17 @@ def main() -> None:
     console.print(f"[dim]Loading fluid-control config:[/] {args.config}")
     component = None
     try:
-        component_type = (
-            _component_type_from_config(args.config, args.component_id)
-            if args.component_type == "auto"
-            else args.component_type
-        )
+        source: Mapping[str, Any] | Path = args.config
+        if args.component_type == "auto":
+            source, _ = load_source(args.config)
+            component_type = _component_type_from_config(source, args.component_id)
+        else:
+            component_type = args.component_type
         component_class = {"dispenser": Dispenser, "pipettor": Pipettor, "aspirator": Aspirator}.get(component_type)
         if component_class is None:
             raise ValueError(f"Unsupported component type for {args.component_id!r}: {component_type!r}")
-        component = component_class(config=args.config, component_id=args.component_id)
+        component_config: dict[str, Any] | Path = source if isinstance(source, (dict, Path)) else dict(source)
+        component = component_class(config=component_config, component_id=args.component_id)
         component_config = component.config
         registry = component.registry
         if registry is None:

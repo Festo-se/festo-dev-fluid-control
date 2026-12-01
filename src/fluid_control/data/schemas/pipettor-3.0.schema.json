@@ -2,17 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:festo:fluid-control:pipettor:3.0",
   "title": "Fluid Control pipettor component 3.0",
-  "type": "object",
-  "required": ["component_class", "component_spec_version"],
-  "properties": {
-    "component_class": {"const": "pipettor"},
-    "component_spec_version": {"const": "3.0"},
-    "control_modules": {"type": "object"},
-    "calibration": {"type": "object"},
-    "fluid-channel-count": {"type": "integer"},
-    "mount_gantry": {"type": "object"},
-    "mount_axis": {"type": ["object", "string"]},
-    "axes_disable_for_pickup": {"type": "array", "items": {"type": "string"}}
-  },
-  "additionalProperties": true
+  "$ref": "urn:festo:fluid-control:component:3.0",
+  "required": ["component_class"],
+  "properties": {"component_class": {"const": "pipettor"}}
 }

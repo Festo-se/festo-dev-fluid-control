@@ -24,6 +24,32 @@ from fluid_control.pipettor import Pipettor
 logger = logging.getLogger(__name__)
 
 
+def _fluid_schema_resource(component_type: str) -> SchemaResource:
+    """Return component schema with explicitly packaged shared schema tiers."""
+    control_modules = SchemaResource(
+        "urn:festo:fluid-control:control-modules:3.0",
+        "fluid_control",
+        "data/schemas/fluid-control-control-modules-3.0.schema.json",
+    )
+    calibration = SchemaResource(
+        "urn:festo:fluid-control:calibration:3.0",
+        "fluid_control",
+        "data/schemas/fluid-control-calibration-3.0.schema.json",
+    )
+    shared_component = SchemaResource(
+        "urn:festo:fluid-control:component:3.0",
+        "fluid_control",
+        "data/schemas/fluid-control-component-3.0.schema.json",
+        references=(control_modules, calibration),
+    )
+    return SchemaResource(
+        f"urn:festo:fluid-control:{component_type}:3.0",
+        "fluid_control",
+        f"data/schemas/{component_type}-3.0.schema.json",
+        references=(shared_component,),
+    )
+
+
 def _cleanup_fluid_control(instance: Any) -> None:
     """Close a configurator-built fluid-control instance.
 
@@ -302,11 +328,7 @@ def dispenser_registration() -> Registration:
         validator=validate_fluid_view,
         cleanup=_cleanup_fluid_control,
         schema_versions=frozenset({"3.0"}),
-        schema_resource=SchemaResource(
-            "urn:festo:fluid-control:dispenser:3.0",
-            "fluid_control",
-            "data/schemas/dispenser-3.0.schema.json",
-        ),
+        schema_resource=_fluid_schema_resource("dispenser"),
     )
 
 
@@ -324,11 +346,7 @@ def pipettor_registration() -> Registration:
         cleanup=_cleanup_fluid_control,
         component_dependencies=_pipettor_dependencies,
         schema_versions=frozenset({"3.0"}),
-        schema_resource=SchemaResource(
-            "urn:festo:fluid-control:pipettor:3.0",
-            "fluid_control",
-            "data/schemas/pipettor-3.0.schema.json",
-        ),
+        schema_resource=_fluid_schema_resource("pipettor"),
     )
 
 
@@ -345,11 +363,7 @@ def aspirator_registration() -> Registration:
         validator=validate_fluid_view,
         cleanup=_cleanup_fluid_control,
         schema_versions=frozenset({"3.0"}),
-        schema_resource=SchemaResource(
-            "urn:festo:fluid-control:aspirator:3.0",
-            "fluid_control",
-            "data/schemas/aspirator-3.0.schema.json",
-        ),
+        schema_resource=_fluid_schema_resource("aspirator"),
     )
 
 

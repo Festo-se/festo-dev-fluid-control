@@ -1,0 +1,125 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:festo:fluid-control:control-modules:3.0",
+    "title": "Fluid Control control modules 3.0",
+    "type": "object",
+    "required": [
+        "pressure_generator",
+        "valve"
+    ],
+    "properties": {
+        "pressure_generator": {
+            "$ref": "#/$defs/pressure_generator"
+        },
+        "valve": {
+            "$ref": "#/$defs/valve"
+        }
+    },
+    "$defs": {
+        "interface": {
+            "type": "object",
+            "required": [
+                "type",
+                "ip",
+                "port"
+            ],
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "ip": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "port": {
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": true
+        },
+        "pressure_generator": {
+            "type": "object",
+            "required": [
+                "name",
+                "uuid",
+                "interface"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "uuid": {
+                    "type": [
+                        "integer",
+                        "string"
+                    ]
+                },
+                "interface": {
+                    "$ref": "#/$defs/interface"
+                }
+            },
+            "additionalProperties": true
+        },
+        "valve_type": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "type": "object",
+                    "required": [
+                        "error-handling"
+                    ],
+                    "properties": {
+                        "error-handling": {
+                            "type": "boolean"
+                        }
+                    },
+                    "additionalProperties": true
+                }
+            },
+            "additionalProperties": true
+        },
+        "valve": {
+            "type": "object",
+            "required": [
+                "name",
+                "interface",
+                "active_valve_terminals",
+                "valve_type"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "uuid": {
+                    "type": [
+                        "integer",
+                        "string"
+                    ]
+                },
+                "interface": {
+                    "$ref": "#/$defs/interface"
+                },
+                "active_valve_terminals": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "valve_type": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/$defs/valve_type"
+                    }
+                }
+            },
+            "additionalProperties": true
+        }
+    },
+    "additionalProperties": true
+}

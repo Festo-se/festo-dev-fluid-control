@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:festo:fluid-control:calibration:3.0",
+  "title": "Fluid Control calibration 3.0",
+  "type": "object",
+  "additionalProperties": {"$ref": "#/$defs/liquid_class"},
+  "$defs": {
+    "liquid_class": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/process_calibration"}
+    },
+    "process_calibration": {
+      "type": "object",
+      "required": ["parameters", "flow_coefficients", "volume_offset_coefficients"],
+      "properties": {
+        "parameters": {"$ref": "#/$defs/pressure_parameters"},
+        "flow_coefficients": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/flow_coefficient"}
+        },
+        "volume_offset_coefficients": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/volume_offset_coefficient"}
+        }
+      },
+      "additionalProperties": true
+    },
+    "pressure_parameters": {
+      "type": "object",
+      "required": ["pressure"],
+      "properties": {"pressure": {"type": "number"}},
+      "additionalProperties": true
+    },
+    "flow_coefficient": {
+      "type": "object",
+      "required": ["channel_index_coeff", "flow_offset"],
+      "properties": {
+        "channel_index_coeff": {"type": "number"},
+        "flow_offset": {"type": "number"}
+      },
+      "additionalProperties": true
+    },
+    "volume_offset_coefficient": {
+      "type": "object",
+      "required": ["channel_index_coeff", "volume_offset"],
+      "properties": {
+        "channel_index_coeff": {"type": "number"},
+        "volume_offset": {"type": "number"}
+      },
+      "additionalProperties": true
+    }
+  }
+}

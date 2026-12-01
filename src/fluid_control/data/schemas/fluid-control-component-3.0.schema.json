@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:festo:fluid-control:component:3.0",
+  "title": "Fluid Control component 3.0 shared contract",
+  "type": "object",
+  "required": ["component_spec_version", "control_modules", "calibration", "fluid-channel-count"],
+  "properties": {
+    "component_spec_version": {"const": "3.0"},
+    "control_modules": {"$ref": "urn:festo:fluid-control:control-modules:3.0"},
+    "calibration": {"$ref": "urn:festo:fluid-control:calibration:3.0"},
+    "fluid-channel-count": {"type": "integer"},
+    "mount_gantry": {"type": "object"},
+    "mount_axis": {"type": ["object", "string"]},
+    "axes_disable_for_pickup": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": true
+}

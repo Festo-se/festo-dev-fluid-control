@@ -94,6 +94,7 @@ class TestValveTimed:
         component.registry = registry
         constructor = MagicMock(return_value=component)
         monkeypatch.setattr(fluid_cli, "Pipettor", constructor)
+        monkeypatch.setattr(fluid_cli, "load_source", MagicMock(side_effect=AssertionError("unexpected path load")))
         monkeypatch.setattr(fluid_cli, "run_repl", lambda _session: None)
         monkeypatch.setattr(fluid_cli, "configure_logging", lambda _level: None)
         monkeypatch.setattr(
@@ -116,16 +117,21 @@ class TestValveTimed:
         component.close.assert_called_once_with()
 
     def test_cli_auto_selection_uses_public_component_constructor(self, monkeypatch, tmp_path):
+        from types import MappingProxyType
+
         from fluid_control.cli import cli as fluid_cli
 
-        source = tmp_path / "fluid.json"
-        source.write_text('{"components":{"dispenser_1":{"component_class":"dispenser"}}}', encoding="utf-8")
+        source_path = tmp_path / "fluid.json"
+        source_path.write_text('{"components":{"dispenser_1":{"component_class":"dispenser"}}}', encoding="utf-8")
         component_data = {"component_class": "dispenser"}
+        source = MappingProxyType({"component_config": {"components": {"dispenser_1": component_data}}})
         component = MagicMock(config=component_data)
         registry = MagicMock()
         component.registry = registry
         constructor = MagicMock(return_value=component)
         monkeypatch.setattr(fluid_cli, "Dispenser", constructor)
+        source_loader = MagicMock(return_value=(source, MagicMock()))
+        monkeypatch.setattr(fluid_cli, "load_source", source_loader)
         gantry_bootstrap_calls = []
         monkeypatch.setattr(
             fluid_cli,
@@ -135,12 +141,13 @@ class TestValveTimed:
         monkeypatch.setattr(fluid_cli, "run_repl", lambda _session: None)
         monkeypatch.setattr(fluid_cli, "configure_logging", lambda _level: None)
         monkeypatch.setattr(
-            sys, "argv", ["fluid-control-cli", "--config", str(source), "--component-id", "dispenser_1"]
+            sys, "argv", ["fluid-control-cli", "--config", str(source_path), "--component-id", "dispenser_1"]
         )
 
         fluid_cli.main()
 
-        constructor.assert_called_once_with(config=source, component_id="dispenser_1")
+        source_loader.assert_called_once_with(source_path)
+        constructor.assert_called_once_with(config=dict(source), component_id="dispenser_1")
         assert gantry_bootstrap_calls == [component_data]
         component.close.assert_called_once_with()
 
@@ -180,7 +187,7 @@ class TestValveTimed:
             fluid_cli.main()
 
         assert error.value.code == 1
-        assert "Failed to load config: Unable to read component type" in capsys.readouterr().out
+        assert "Failed to load config: Unable to load JSON configuration" in capsys.readouterr().out
 
     def test_mounted_gantry_uses_component_view_relationship_and_preserves_axis(self, monkeypatch):
         from fluid_control.cli.cli import _bootstrap_gantry
@@ -203,8 +210,7 @@ class TestValveTimed:
 
         registry = MagicMock()
         gantry = MagicMock()
-        constructor = MagicMock()
-        constructor.from_config.return_value = gantry
+        constructor = MagicMock(return_value=gantry)
         monkeypatch.setattr("fluid_control.cli.cli.Gantry", constructor)
         path = Path("gantry.json")
 
@@ -212,7 +218,7 @@ class TestValveTimed:
 
         assert resolved is gantry
         assert axis == "Z"
-        constructor.from_config.assert_called_once_with(path, name="custom_gantry", registry=registry)
+        constructor.assert_called_once_with(config=path, name="custom_gantry", registry=registry)
 
     def test_mounted_gantry_failure_returns_offline_axes(self, monkeypatch):
         from fluid_control.cli.cli import _OfflineGantry, _bootstrap_gantry
@@ -236,7 +242,9 @@ class TestValveTimed:
         source = getsource(fluid_cli)
         assert "registry.resolve(" not in source
         assert "RuntimeRegistry" not in source
-        assert "component_class(config=args.config, component_id=args.component_id)" in source
+        assert "component_class(config=component_config, component_id=args.component_id)" in source
+        assert "json.load" not in source
+        assert "load_source(args.config)" in source
         assert "_discover_component_gantry_config" not in source
         assert "_wrap_gantry_config_for_bootstrap" not in source
 

@@ -96,36 +96,108 @@ def test_registration_metadata_and_dispatch(dispenser_config, eight_channel_pipe
 
 
 @pytest.mark.parametrize(
-    ("registration_factory", "component_type"),
+    ("registration_factory", "fixture_name", "component_type", "component_id"),
     [
-        (dispenser_registration, "dispenser"),
-        (pipettor_registration, "pipettor"),
-        (aspirator_registration, "aspirator"),
+        (dispenser_registration, "dispenser_config", "dispenser", "dispenser_1"),
+        (pipettor_registration, "eight_channel_pipettor_config", "pipettor", "pipettor_1"),
+        (aspirator_registration, "dispenser_config", "aspirator", "dispenser_1"),
     ],
 )
-def test_strict_dispatch_rejects_invalid_owner_schema_before_builder(registration_factory, component_type):
+def test_strict_dispatch_rejects_invalid_owner_schema_before_builder(
+    request, registration_factory, fixture_name, component_type, component_id
+):
+    source = request.getfixturevalue(fixture_name)
+    component = source["components"][component_id]
+    component["component_type"] = component_type
+    component["component_class"] = "unsupported"
     built = []
     registration = replace(
         registration_factory(),
         builder=lambda view: built.append(view.name) or object(),
     )
-    source = {
-        "spec_version": "4.0",
-        "components": {
-            "component_1": {
-                "component_type": component_type,
-                "component_class": "unsupported",
-                "component_spec_version": "3.0",
-            }
-        },
-    }
 
     with pytest.raises(ValidationError) as error:
-        Configurator.bootstrap(source, "component_1", Registry([registration]), validation_mode=STRICT)
+        Configurator.bootstrap(source, component_id, Registry([registration]), validation_mode=STRICT)
 
     assert error.value.code == "SCHEMA_VALIDATION_FAILED"
-    assert error.value.path == "components.component_1.component_class"
+    assert error.value.path == f"components.{component_id}.component_class"
     assert built == []
+
+
+@pytest.mark.parametrize(
+    ("registration_factory", "fixture_name", "component_type", "component_id", "path", "invalid"),
+    [
+        (
+            dispenser_registration,
+            "dispenser_config",
+            "dispenser",
+            "dispenser_1",
+            ("control_modules", "pressure_generator", "interface", "port"),
+            "502",
+        ),
+        (
+            pipettor_registration,
+            "eight_channel_pipettor_config",
+            "pipettor",
+            "pipettor_1",
+            ("calibration", "water", "dispense", "flow_coefficients", "1", "flow_offset"),
+            "invalid",
+        ),
+        (
+            aspirator_registration,
+            "dispenser_config",
+            "aspirator",
+            "dispenser_1",
+            ("control_modules", "valve", "valve_type", "1", "type", "error-handling"),
+            "enabled",
+        ),
+    ],
+)
+def test_strict_dispatch_rejects_invalid_nested_fluid_schema_before_builder(
+    request, registration_factory, fixture_name, component_type, component_id, path, invalid
+):
+    config = request.getfixturevalue(fixture_name)
+    component = config["components"][component_id]
+    component["component_class"] = component_type
+    target = component
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = invalid
+    built = []
+    registration = replace(
+        registration_factory(),
+        builder=lambda view: built.append(view.name) or object(),
+        cleanup=None,
+    )
+
+    with pytest.raises(ValidationError) as error:
+        Configurator.bootstrap(config, component_id, Registry([registration]), validation_mode=STRICT)
+
+    assert error.value.code == "SCHEMA_VALIDATION_FAILED"
+    assert error.value.path.startswith(f"components.{component_id}.")
+    assert built == []
+
+
+def test_strict_fluid_schema_preserves_nested_extension_fields(dispenser_config):
+    component = dispenser_config["components"]["dispenser_1"]
+    component["control_modules"]["pressure_generator"]["interface"]["vendor_metadata"] = "test"
+    component["calibration"]["water"]["dispense"]["parameters"]["vendor_metadata"] = "test"
+    built = []
+    registration = replace(
+        dispenser_registration(),
+        builder=lambda view: built.append(view.name) or object(),
+        cleanup=None,
+    )
+
+    result = Configurator.bootstrap(
+        dispenser_config,
+        "dispenser_1",
+        Registry([registration]),
+        validation_mode=STRICT,
+    )
+
+    assert built == ["dispenser_1"]
+    result.close()
 
 
 def test_pipettor_builder_passes_explicit_runtime_axes(mocker, eight_channel_pipettor_config):
