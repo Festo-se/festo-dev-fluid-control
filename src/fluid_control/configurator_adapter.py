@@ -83,6 +83,62 @@ def _pipettor_dependencies(view: ComponentView) -> tuple[ComponentDependency, ..
     return ()
 
 
+def _mounted_gantry_axes(view: ComponentView, component: Mapping[str, Any]) -> tuple[str, Mapping[str, Any]] | None:
+    """Return the referenced gantry's axes when a component declares a mount."""
+    mount_gantry = component.get("mount_gantry")
+    if mount_gantry is None:
+        return None
+    if not isinstance(mount_gantry, Mapping) or not isinstance(mount_gantry.get("name"), str):
+        raise ValueError(f"{view.component_type} mount_gantry must contain a non-empty string name")
+
+    gantry_name = mount_gantry["name"]
+    if not gantry_name:
+        raise ValueError(f"{view.component_type} mount_gantry must contain a non-empty string name")
+    gantry = view.relationship(gantry_name)
+    if gantry is None:
+        raise ValueError(f"{view.component_type} references missing gantry {gantry_name!r}")
+    if gantry.component_type != "gantry":
+        raise ValueError(f"{view.component_type} mount_gantry {gantry_name!r} is not a gantry")
+
+    axes = gantry.get("axes")
+    if not isinstance(axes, Mapping):
+        raise ValueError(f"Referenced gantry {gantry_name!r} must contain an axes mapping")
+    return gantry_name, axes
+
+
+def _validate_mounted_axis(axis_value: Any, axes: Mapping[str, Any], gantry_name: str, field_name: str) -> None:
+    """Require a mount-axis name to identify an axis on the referenced gantry."""
+    axis_name = axis_value.get("name") if isinstance(axis_value, Mapping) else axis_value
+    if not isinstance(axis_name, str) or not axis_name:
+        raise ValueError(f"{field_name} must contain a non-empty string name")
+    if axis_name not in axes:
+        raise ValueError(
+            f"Configured {field_name.replace('_', ' ')} {axis_name!r} is not present on gantry {gantry_name!r}"
+        )
+
+
+def _validate_fluid_mount_references(view: ComponentView, component: Mapping[str, Any]) -> None:
+    """Validate configured fluid-component mounts against the referenced gantry."""
+    mounted_gantry = _mounted_gantry_axes(view, component)
+    if mounted_gantry is None:
+        return
+    gantry_name, axes = mounted_gantry
+
+    mount_axis = component.get("mount_axis")
+    if mount_axis is not None:
+        _validate_mounted_axis(mount_axis, axes, gantry_name, "mount_axis")
+
+    if view.component_type == "pipettor":
+        disabled_axes = component.get("axes_disable_for_pickup", ())
+        if not isinstance(disabled_axes, (list, tuple)):
+            raise ValueError("axes_disable_for_pickup must be a list of gantry axis names")
+        if any(not isinstance(axis_name, str) for axis_name in disabled_axes):
+            raise ValueError("axes_disable_for_pickup must contain only gantry axis names")
+        missing_axes = [axis_name for axis_name in disabled_axes if axis_name not in axes]
+        if missing_axes:
+            raise ValueError(f"Configured disabled axes {missing_axes!r} are not present on gantry {gantry_name!r}")
+
+
 def _pipettor_axes(
     view: ComponentView,
     options: Mapping[str, Any],
@@ -148,7 +204,12 @@ def _validate_component_view(view: ComponentView, expected_type: str) -> Mapping
     return view.data
 
 
-def validate_fluid_view(view: ComponentView, **_: Any) -> None:
+def validate_fluid_view(
+    view: ComponentView,
+    *,
+    mode: ValidationMode = COMPAT,
+    **_: Any,
+) -> None:
     """Validate a selected fluid component without opening controllers.
 
     Args:
@@ -158,6 +219,10 @@ def validate_fluid_view(view: ComponentView, **_: Any) -> None:
         TypeError: If the selected view is malformed.
         ValueError: If the selected component type is unsupported.
         KeyError: If required fluid configuration fields are absent.
+
+    Args:
+        view: Selected configurator component view.
+        mode: Validation policy used to enable strict topology checks.
     """
     if view.component_type not in {"dispenser", "pipettor", "aspirator"}:
         raise ValueError(f"Unsupported fluid component type: {view.component_type!r}")
@@ -200,6 +265,9 @@ def validate_fluid_view(view: ComponentView, **_: Any) -> None:
             _ = entry["parameters"]["pressure"]
             _ = entry["flow_coefficients"]
             _ = entry["volume_offset_coefficients"]
+
+    if mode is ValidationMode.STRICT:
+        _validate_fluid_mount_references(view, component)
 
 
 def build_dispenser_from_view(

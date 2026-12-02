@@ -29,6 +29,7 @@ from fluid_control.configurator_adapter import (
     dispenser_registration,
     fluid_control_registrations,
     pipettor_registration,
+    validate_fluid_view,
 )
 from fluid_control.dispenser import Dispenser
 from fluid_control.pipettor import Pipettor
@@ -248,6 +249,38 @@ def test_pipettor_registration_declares_same_source_gantry_dependency(eight_chan
     dependencies = dependency_callback(_view(eight_channel_pipettor_config, "pipettor_1", "pipettor"))
 
     assert dependencies == (ComponentDependency("gantry_2", "gantry", "components.pipettor_1.mount_gantry.name"),)
+
+
+@pytest.mark.parametrize(
+    ("fixture_name", "component_type", "component_id", "mount_axis", "axes", "disabled_axes", "message"),
+    [
+        ("dispenser_config", "dispenser", "dispenser_1", "missing_axis", {"Z": {}}, [], "mount axis"),
+        (
+            "eight_channel_pipettor_config",
+            "pipettor",
+            "pipettor_1",
+            "ZP",
+            {"X": {}, "Y": {}, "ZP": {}},
+            ["missing_axis"],
+            "disabled axes",
+        ),
+    ],
+)
+def test_strict_fluid_validation_rejects_invalid_mount_axis_references(
+    request, fixture_name, component_type, component_id, mount_axis, axes, disabled_axes, message
+):
+    source = request.getfixturevalue(fixture_name)
+    source["spec_version"] = "4.0"
+    component = source["components"][component_id]
+    component["component_class"] = component_type
+    component["mount_gantry"] = {"name": "gantry_1"}
+    component["mount_axis"] = {"name": mount_axis}
+    if component_type == "pipettor":
+        component["axes_disable_for_pickup"] = disabled_axes
+    source["components"]["gantry_1"] = {"component_class": "gantry", "axes": axes}
+
+    with pytest.raises(ValueError, match=message):
+        validate_fluid_view(_view(source, component_id, component_type), mode=STRICT)
 
 
 def test_missing_pipettor_gantry_reference_fails_before_builder(mocker, eight_channel_pipettor_config):
