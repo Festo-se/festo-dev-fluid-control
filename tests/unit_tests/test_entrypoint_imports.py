@@ -2,7 +2,10 @@
 
 import ast
 import importlib.util
+import runpy
 from pathlib import Path
+
+import pytest
 
 
 REPOSITORY_ROOT = Path(__file__).parents[2]
@@ -22,6 +25,14 @@ def test_main_import_has_no_hardware_or_file_side_effects(tmp_path, monkeypatch)
     _import_file(REPOSITORY_ROOT / "main.py", "fluid_control_main_import_test")
 
     assert not (tmp_path / "fluid_control.log").exists()
+
+
+def test_retired_main_exits_fail_closed():
+    """The retired root script exits before any hardware setup."""
+    namespace = runpy.run_path(str(REPOSITORY_ROOT / "main.py"))
+
+    with pytest.raises(SystemExit, match="hardware smoke test is retired"):
+        namespace["main"]()
 
 
 def test_all_examples_are_import_safe():
@@ -48,3 +59,4 @@ def test_config_driven_examples_use_component_constructors():
         source = ast.unparse(tree)
         assert "Configurator.bootstrap" not in source
         assert "Registry.compose" not in source
+        assert "Gantry.from_config" not in source

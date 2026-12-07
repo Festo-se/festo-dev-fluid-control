@@ -22,14 +22,18 @@ returns a group, and the parent mounts it with
 Run it (requires the ``cli`` extra and a valid config)::
 
     python examples/composable_cli.py --component-id pipettor_1
+
+Construction opens connections to the selected fluid controllers and optional
+gantry. Addresses in the packaged example config are illustrative, not
+commissioned values. Interactive commands may dispense or aspirate liquid and
+move axes; verify the selected configuration and follow equipment-specific
+safety procedures before connecting or operating hardware.
 """
 
 import argparse
 import json
 from pathlib import Path
-
 from applied_motion import Gantry
-
 from fluid_control import Aspirator, Dispenser, Pipettor, load_example_config
 from fluid_control.cli.commands import build_gantry_group, build_group
 from fluid_control.cli.compose.core import CommandGroup
@@ -69,7 +73,6 @@ def main() -> None:
     parser.add_argument("--gantry-id", default="gantry_1", help="Gantry component ID (default: gantry_1).")
     parser.add_argument("--mount-axis", default="Z", help="Mount-arm axis name (default: Z).")
     args = parser.parse_args()
-
     config = load_example_config() if args.config is None else json.loads(args.config.read_text(encoding="utf-8"))
     normalized = config.get("component_config", config)
     component_config = normalized["components"][args.component_id]
@@ -81,7 +84,7 @@ def main() -> None:
     with component_class(config=config, component_id=args.component_id) as component:
         gantry = None
         if args.gantry_config is not None:
-            gantry = Gantry.from_config(args.gantry_config, name=args.gantry_id, registry=component.registry)
+            gantry = Gantry(config=args.gantry_config, name=args.gantry_id, registry=component.registry)
         else:
             mount_gantry = component_config.get("mount_gantry")
             gantry_name = mount_gantry.get("name") if isinstance(mount_gantry, dict) else None

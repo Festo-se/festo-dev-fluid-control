@@ -12,7 +12,11 @@ Run with::
 
     python examples/dispenser/context_manager.py
 
-Requires a reachable PGVA and VAEM at the addresses in the configuration.
+Construction opens connections to the configured PGVA and VAEM. Packaged
+addresses are illustrative, not commissioned values. Running this example can
+apply pressure and open dispensing valves, dispensing liquid. Verify the
+selected configuration and follow equipment-specific safety procedures before
+connecting or operating hardware.
 """
 
 from fluid_control import Dispenser, load_example_config

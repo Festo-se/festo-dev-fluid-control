@@ -2,6 +2,11 @@
 
 These examples walk through common dispensing workflows using the `Dispenser` class. They use the configurator package's canonical example configuration; its addresses are illustrative and must be checked before connecting to hardware. See the [Configuration Guide](../configuration/index.md) for the schema.
 
+!!! warning "Hardware operation"
+    These snippets can command pressure and valve outputs. Verify the selected
+    configuration, fluid compatibility, commissioned pressure limits, and
+    equipment-specific safety procedures before connecting or operating hardware.
+
 For aspiration, mixing, and tip handling, see the [Pipettor Examples](pipettor.md).
 
 ---
@@ -16,7 +21,7 @@ from fluid_control import Dispenser, load_example_config
 config = load_example_config()
 ```
 
-The `component_id` argument selects an entry inside `config["component_config"]["components"]`. Use `dispenser_1` for the two-channel dispenser in the canonical superset.
+The `component_id` argument selects an entry inside `config["component_config"]["components"]`. Use `dispenser_1` for the two-channel dispenser in the bundled example configuration.
 
 ---
 
@@ -29,12 +34,11 @@ from fluid_control import Dispenser, load_example_config
 
 config = load_example_config()
 
-dispenser = Dispenser(config=config, component_id="dispenser_1")
-
-# Dispense 25 µL of water on channel 1
-dispenser.dispense({
-    1: {"volume": 25.0, "liquid_class": "water"}
-})
+with Dispenser(config=config, component_id="dispenser_1") as dispenser:
+    # Dispense 25 µL of water on channel 1
+    dispenser.dispense({
+        1: {"volume": 25.0, "liquid_class": "water"}
+    })
 ```
 
 `liquid_class` must match a key in the `calibration` section of the config (e.g. `"water"`, `"ethylene-glycol10%"`). The `Dispenser` automatically:
@@ -43,6 +47,10 @@ dispenser.dispense({
 2. Calculates the required valve opening time in milliseconds.
 3. Commands the PGVA to the calibrated dispense pressure.
 4. Opens the VAEM valve for the calculated duration.
+
+The following fragments that use an existing `dispenser` assume it is still
+open; place them inside a context manager as shown in section 5, or close the
+component explicitly when finished.
 
 ---
 
@@ -115,7 +123,7 @@ status = dispenser.get_status()
 print(status)
 # {
 #   'pressure': {...},          # PGVA status dict
-#   'vaem': {...},              # VAEM status dict
+#   'valve': {...},             # VAEM status dict
 #   'fluid_control_status': 0  # 0 = clear, 1 = error, 2 = busy
 # }
 ```
@@ -127,59 +135,57 @@ print(status)
 `direct_command()` bypasses volume calibration entirely and sends raw pressure and valve-timing values. This is intended for **building calibration data**, not for production dispensing.
 
 ```python
-# Open channel 1 for 120 ms at 70 mbar
-result = dispenser.direct_command(
-    channel_times={1: 120},
-    pressure=70,
-)
-print(result)  # [0, 'Direct command executed successfully']
+from fluid_control import Dispenser, load_example_config
+
+with Dispenser(config=load_example_config(), component_id="dispenser_1") as dispenser:
+    # Open channel 1 for 120 ms at 70 mbar
+    result = dispenser.direct_command(
+        channel_times={1: 120},
+        pressure=70,
+    )
+    print(result)  # OperationResult(code=0, message='Direct command executed successfully')
 ```
 
 Combine this with a gravimetric balance to measure dispensed volumes at known opening times, then fit the slope/intercept coefficients for your config file.
 
 ---
 
-## 8. Pressure Regulator Data
+## 8. External Pressure Controller Injection
 
-The configurator superset preserves a separate `pressure_regulator` declaration
-for future integration. This fluid-control migration selects the
-`pressure_generator` block and does not add regulator runtime support. Existing
-caller-injected pressure controllers remain available through the constructor's
-`pressure_control` argument; that API does not make the regulator declaration an
-automatic runtime source.
+`Dispenser` accepts caller-created `pressure_control` and `valve_control`
+objects. `PressureControl` adapts an application-owned controller that provides
+`set_veab()` and `get_veab()`; the injected VAEM and pressure controller remain
+caller-owned and must be closed by the application. This pattern is useful for
+future external-regulator integration, but the library does not automatically
+map the `pressure_regulator` declaration to either object. The selected
+component config must still satisfy the current provider contract, including
+its `pressure_generator` and `valve` entries.
 
-### 8.1 Macro Dispenser with External Pressure Control
-
-The macro-dispenser configuration uses an external pressure regulator (e.g. a VEAB channel on a motion controller) instead of a standalone PGVA. Pass pre-initialised `pressure_control` and `valve_control` objects to skip internal hardware initialisation:
+Injection pattern (the controller instances below must be supplied by the
+application; this fragment is not a standalone hardware setup):
 
 ```python
-import json
-from fluid_control import Dispenser, PressureControl
-from applied_motion import Gantry
+from fluid_control import Dispenser, PressureControl, load_example_config
 
-with open("test-fluid-configs.json") as fh:
-    config = json.load(fh)
+config = load_example_config()
 
-components = config["component_config"]
+# The application creates and owns these controller instances.
+external_pressure_controller = ...  # Provides set_veab() and get_veab().
+valve_controller = ...  # An already-created VAEM instance.
 
-# Initialise the gantry (provides the VEAB pressure regulator)
-gantry = Gantry.from_config(components)
-
-# Initialise the micro-dispenser first (owns the VAEM connection)
-micro_dispenser = Dispenser(config=components, component_id="micro-dispenser")
-
-# Initialise the macro-dispenser, re-using the VAEM from the micro-dispenser
-macro_dispenser = Dispenser(
-    config=components,
-    component_id="macro-dispenser",
-    pressure_control=PressureControl(gantry),
-    valve_control=micro_dispenser.valve_control,
-)
-
-macro_dispenser.dispense({
-    2: {"volume": 50.0, "liquid_class": "water"}
-})
+with Dispenser(
+    config=config,
+    component_id="dispenser_1",
+    pressure_control=PressureControl(external_pressure_controller),
+    valve_control=valve_controller,
+) as dispenser:
+    dispenser.dispense({1: {"volume": 25.0, "liquid_class": "water"}})
 ```
+
+The provider-backed example
+[`examples/dispenser/macro_dispenser_external_pressure.py`](../../examples/dispenser/macro_dispenser_external_pressure.py)
+currently demonstrates construction through the configured `pressure_generator`;
+it does not implement automatic integration with `pressure_regulator`.
 
 ---
 

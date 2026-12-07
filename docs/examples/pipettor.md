@@ -10,6 +10,11 @@ All examples assume a config file is available — see the
 [Configuration Guide](../configuration/index.md) for the full schema. Runnable
 versions of these snippets live in the repository under `examples/pipettor/`.
 
+!!! warning "Hardware operation"
+    These snippets can actuate valves, apply pressure, and move a mounted
+    pipettor. Verify the selected configuration, fluid compatibility,
+    commissioned limits, and equipment-specific safety procedures before use.
+
 ---
 
 ## 1. Loading a Configuration
@@ -121,7 +126,7 @@ print(eject.code, eject.message)     # 0 'Tips ejected successfully'
     currently assumes a co-mounted, dynamic tip-ejection mechanism.
 
 Both methods return an
-[`OperationResult`](../configuration/index.md), a `(code, message)` named tuple.
+[`OperationResult`][fluid_control.fluid_control.OperationResult], a `(code, message)` named tuple.
 `code` is `0` on success, `1` on error, `2` on busy. The fields are available both
 by name (`result.code`, `result.message`) and by position (`result[0]`,
 `result[1]`).

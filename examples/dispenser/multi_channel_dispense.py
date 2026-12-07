@@ -11,7 +11,11 @@ Run with::
 
     python examples/dispenser/multi_channel_dispense.py
 
-Requires a reachable PGVA and VAEM at the addresses in the configuration.
+Construction opens connections to the configured PGVA and VAEM; packaged
+addresses are illustrative, not commissioned values. This example applies
+pressure and opens two dispensing channels in parallel. Verify the selected
+configuration, fluid compatibility, and commissioned limits before connecting
+or operating hardware.
 """
 
 from fluid_control import Dispenser, load_example_config

@@ -28,19 +28,24 @@ The `Dispenser` class is the primary entry point for fixed-volume, non-aspiratin
 
 ## Quick Start
 
+!!! warning "Hardware operation"
+    The example below opens real configured PGVA and VAEM connections and
+    dispenses liquid; it is not an offline demonstration. Verify commissioned
+    settings and follow equipment-specific safety procedures before connecting
+    to or operating hardware.
+
 ```python
 from fluid_control import Dispenser, load_example_config
 
-# Load the configurator package's canonical Spec 4.0 superset.
+# Load the Configurator-owned consolidated configuration for the selected logical system; hardware values are illustrative.
 config = load_example_config()
 
-# Select a component — hardware connection is established here.
-dispenser = Dispenser(config=config, component_id="dispenser_1")
-
-# Dispense 25 µL of water on channel 1
-dispenser.dispense({
-    1: {"volume": 25.0, "liquid_class": "water"}
-})
+# Select a component — hardware connections are opened here and closed on exit.
+with Dispenser(config=config, component_id="dispenser_1") as dispenser:
+    # Dispense 25 µL of water on channel 1
+    dispenser.dispense({
+        1: {"volume": 25.0, "liquid_class": "water"}
+    })
 ```
 
 See the [Examples](examples/examples.md) section for detailed walkthroughs.

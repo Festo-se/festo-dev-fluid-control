@@ -14,7 +14,11 @@ Run with::
 
     python examples/dispenser/direct_command_calibration.py
 
-Requires a reachable PGVA and VAEM at the addresses in the configuration.
+Construction opens connections to the configured PGVA and VAEM; packaged
+addresses are illustrative, not commissioned values. This sends raw pressure
+and valve-timing commands and can dispense liquid. Use only with a suitable
+calibration setup; verify configured pressure limits and follow
+equipment-specific safety procedures before connecting or operating hardware.
 """
 
 from fluid_control import Dispenser, load_example_config

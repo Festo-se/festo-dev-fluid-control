@@ -11,7 +11,11 @@ Run with::
 
     python examples/pipettor/mix.py
 
-Requires a reachable PGVA and VAEM at the addresses in the configuration.
+Construction opens connections to the configured PGVA and VAEM; packaged
+addresses are illustrative, not commissioned values. This example repeatedly
+applies pressure and actuates a valve to aspirate and dispense liquid. Verify
+the selected configuration, fluid compatibility, and equipment-specific safety
+procedures before connecting or operating hardware.
 """
 
 from fluid_control import Pipettor, load_example_config

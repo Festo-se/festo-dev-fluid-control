@@ -1,6 +1,13 @@
 # Configuration Reference
 
-`festo-dev-fluid-control` uses a JSON configuration file to describe each instrument component, its hardware control modules, and its per-liquid-class calibration. This page explains the full schema and every field.
+`festo-dev-fluid-control` uses JSON configuration to select instrument components, describe controller connections, and provide per-liquid-class calibration. This page describes fields currently consumed by the fluid-control provider; it is not an exhaustive JSON Schema specification.
+
+!!! warning "Commissioning values"
+    The packaged Configurator example configuration describes one selected logical system.
+    Addresses, controller IDs, axis names, channel assignments, and calibration
+    values shown here are illustrative, not universal defaults. Constructing a
+    component opens controller connections; verify the selected configuration
+    and commissioned values before connecting to hardware.
 
 ---
 
@@ -31,7 +38,7 @@
 | `system_config`               | `object` | System-level metadata (reserved for future use).    |
 | `component_config.components` | `object` | Map of`component_id` → component definition.     |
 
-When you construct a `Dispenser`, `component_id` selects a component from `component_config.components`. The packaged canonical superset includes `dispenser_1`, `dispenser_2`, and `pipettor_1`; load it with `load_example_config()`.
+When you construct a `Dispenser`, `component_id` selects a component from `component_config.components`. `load_example_config()` returns the packaged Configurator example configuration for its selected logical system; it is a reference input, not a universal instrument configuration.
 
 ---
 
@@ -59,26 +66,15 @@ When you construct a `Dispenser`, `component_id` selects a component from `compo
 | `fluid-channel-count` | `int`    | Total number of fluid channels on the head.              |
 | `mounted`             | `bool`   | `true` if the head is mounted on a motion axis.        |
 
-### Mount Axis (Mounted Heads Only)
+### Mounted Pipettors
 
-When `mounted` is `true`, the following fields describe the motion axis:
-
-```json
-"mount_axis": {
-    "name": "Z",
-    "index": 3,
-    "uuid": "TODO"
-},
-"mount_axis_control": {
-    "type": "CODESYS-PLC",
-    "control_mode": "python",
-    "control_package": "festo-applied-motion",
-    ...
-    "index": 3
-}
-```
-
-For a static (non-mounted) `Dispenser`, these fields are still present in the schema but are not used by the library — pass `mount_arm=None` (the default) to the constructor.
+For mounted pipettors, the provider resolves the configured `mount_gantry`
+dependency and matches `mount_axis` to an axis in that gantry. The
+`mount_axis_control` block is not consumed by the current Fluid Control
+provider and does not configure a motion connection. Alternatively, callers
+can inject an existing `mount_arm` (and optional `disable_axes`) through the
+Python constructor. Without a resolved or injected mount arm, tip-handling
+operations are unavailable; static dispensing does not require one.
 
 ---
 
@@ -95,10 +91,12 @@ Defines the hardware controllers: one pressure source and one valve controller.
 
 ### Pressure Generator (`"pressure_generator"`)
 
-Fluid-control constructs the PGVA or other pressure generator from this generator block. A separate
-`pressure_regulator` entry may be present in the configurator superset, but
-automatic regulator runtime support is not part of this migration. The
-calibration field `parameters.pressure` remains the requested output pressure.
+The provider selects and constructs a PGVA from this `pressure_generator`
+block. A separate `pressure_regulator` entry may be preserved in the selected
+example configuration, but it does not select or inject a runtime controller. The JSON
+`passed-by-init` flag is not an injection mechanism: supply an existing
+controller through the Python `pressure_control` constructor argument instead.
+The calibration field `parameters.pressure` is the requested output pressure.
 
 ```json
 "pressure_generator": {
@@ -116,11 +114,21 @@ calibration field `parameters.pressure` remains the requested output pressure.
 
 | Field              | Type       | Description                                                           |
 | ------------------ | ---------- | --------------------------------------------------------------------- |
-| `passed-by-init` | `bool`   | `false` — the library initialises the PGVA from this config block. |
+| `passed-by-init` | `bool`   | Preserved configuration metadata; the provider does not use it to choose construction or injection. |
 | `name`           | `string` | Must contain`"pgva"`. Used to select the PGVA driver.               |
 | `uuid`           | `int`    | Modbus unit ID for the PGVA.                                          |
 | `interface.ip`   | `string` | IP address of the PGVA on the instrument network.                     |
 | `interface.port` | `int`    | TCP port (typically`502` for Modbus).                               |
+
+### Pressure Regulator Data (not automatic runtime integration)
+The selected example configuration may preserve a separate `pressure_regulator` declaration.
+The current Fluid Control provider does not consume that declaration or infer
+a controller from its fields. To use an already-created compatible controller,
+pass it through the Python `pressure_control` constructor argument; the
+controller's creation and wiring remain the caller's responsibility. The
+provider still selects its configured `pressure_generator` block when no
+controller object is injected. JSON `passed-by-init` flags do not change this
+behavior.
 
 #### External Pressure Regulator (e.g. VEAB via Gantry)
 
@@ -178,11 +186,11 @@ Describes the VAEM valve electronics module.
 
 | Field                      | Type       | Description                                                                                                        |
 | -------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| `passed-by-init`         | `bool`   | `false` — library constructs a VAEM; `true` — pass an existing VAEM in via `valve_control`.                |
+| `passed-by-init`         | `bool`   | Preserved configuration metadata; it does not select construction or injection. Use the Python `valve_control` argument to inject an existing controller. |
 | `name`                   | `string` | Must contain`"vaem"`.                                                                                            |
 | `active_valve_terminals` | `int[]`  | List of VAEM terminal indices that are physically connected and active.                                            |
 | `valve_type`             | `object` | Per-terminal valve spec. The`"error-handling"` field enables the VAEM hardware error-handling feature per valve. |
-| `uuid`                   | `int`    | Modbus unit ID for the VAEM.                                                                                       |
+| `uuid`                   | `int`    | Present in configuration, but the current provider uses VAEM unit ID `1`; this field does not override it. |
 | `interface.ip`           | `string` | IP address of the VAEM.                                                                                            |
 | `interface.port`         | `int`    | TCP port (typically`502`).                                                                                       |
 

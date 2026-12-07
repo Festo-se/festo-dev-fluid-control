@@ -10,9 +10,11 @@ Run with::
 
     python examples/dispenser/basic_dispense.py
 
-Requires a reachable PGVA and VAEM at the addresses in the configuration. Check
-the illustrative addresses in the canonical configuration before running on
-hardware, or provide your own Spec 4.0 configuration.
+Construction opens connections to the configured PGVA and VAEM. Check the
+illustrative addresses in the canonical configuration before connecting to
+hardware, or provide your own commissioned Spec 4.0 configuration.
+This example applies pressure and opens a valve to dispense liquid. Follow
+equipment-specific safety procedures before operating hardware.
 """
 
 from fluid_control import Dispenser, load_example_config

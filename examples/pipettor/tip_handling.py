@@ -17,8 +17,12 @@ Run with::
 
     python examples/pipettor/tip_handling.py
 
-Uses the configurator package's canonical superset. Its hardware addresses are
-illustrative and must be checked before connecting.
+Uses the Configurator-owned consolidated configuration for the selected logical
+system. Construction opens controller connections; its hardware addresses are
+illustrative, not commissioned values. This example can move a mounted gantry and actuate
+pneumatic tip ejection. Verify the selected configuration, clear the motion
+area, and follow equipment-specific safety procedures before connecting or
+operating hardware.
 """
 
 from fluid_control import Pipettor, load_example_config

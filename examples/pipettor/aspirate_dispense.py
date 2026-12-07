@@ -12,7 +12,11 @@ Run with::
 
     python examples/pipettor/aspirate_dispense.py
 
-Requires a reachable PGVA and VAEM at the addresses in the configuration.
+Construction opens connections to the configured PGVA and VAEM; packaged
+addresses are illustrative, not commissioned values. This example applies
+pressure and actuates valves to aspirate and dispense liquid. Verify the
+selected configuration, fluid compatibility, and equipment-specific safety
+procedures before connecting or operating hardware.
 """
 
 from fluid_control import Pipettor, load_example_config

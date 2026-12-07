@@ -3,14 +3,19 @@
 """
 Select the generator when a component also declares regulator data.
 
-The configurator superset's ``dispenser_1`` declares both
-``pressure_generator`` and ``pressure_regulator``. Fluid-control currently
-constructs the PGVA from ``pressure_generator``; it does not automatically
-consume the regulator declaration. The file name is retained for source
-continuity, but this example demonstrates generator selection only.
+The Configurator-owned consolidated configuration for the selected logical
+system declares both ``pressure_generator`` and ``pressure_regulator`` for
+``dispenser_1``. Fluid-control currently constructs the PGVA from
+``pressure_generator``; it does not automatically consume the regulator
+declaration. The file name is retained for source continuity, but this example
+demonstrates generator selection only.
 
-The addresses are illustrative. Do not run this example against hardware until
-they have been checked and replaced for the target instrument.
+Construction opens connections to the selected PGVA and VAEM. The packaged
+addresses are illustrative, not commissioned values; do not connect to
+hardware until they have been checked and replaced for the target instrument.
+Run only after commissioning and safety checks::
+
+    python examples/dispenser/macro_dispenser_external_pressure.py
 """
 
 from fluid_control import Dispenser, load_example_config
