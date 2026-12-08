@@ -1,6 +1,6 @@
 [project]
 name = "festo-dev-fluid-control"
-version = "0.5.0"
+version = "0.6.0"
 authors = [
     { name = "Kyle Wardlow", email = "kyle.wardlow@festo.com" },
     { name = "Joshua Dang", email = "joshua.dang@festo.com" },
@@ -26,8 +26,8 @@ license = "MIT"
 dependencies = [
     "festo-pgva>=0.2.1",
     "festo-vaem>=0.3",
-    "festo-dev-applied-motion>=0.3.3",
-    "festo-dev-configurator>=0.4.0",
+    "festo-dev-applied-motion>=0.11.0",
+    "festo-dev-configurator>=0.5.0",
 ]
 
 [project.urls]
