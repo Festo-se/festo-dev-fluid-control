@@ -352,7 +352,7 @@ def test_config_backed_pipettor_builds_related_gantry_and_exposes_shared_runtime
     mocker.patch("fluid_control.fluid_control.PGVA", return_value=MagicMock())
     mocker.patch("fluid_control.fluid_control.VAEM", return_value=MagicMock(get_status=MagicMock(return_value={"Readiness": 0})))
     mocker.patch("fluid_control.fluid_control.sleep")
-    mocker.patch("applied_motion.gantry_factory.EdconAxis", autospec=True, side_effect=list(axes.values()))
+    mocker.patch("applied_motion.gantry_factory.LinearAxis", autospec=True, side_effect=list(axes.values()))
 
     pipettor = Pipettor(config=config, component_id="pipettor_1")
 
